@@ -1,25 +1,4 @@
-# InteractiveItinerary — API Entrypoints
-
-Base route: `/api/itineraries`
-
-## Authentication (Placeholder)
-Write endpoints and `DRAFT` visibility require the `X-User-Role` request header:
-- `X-User-Role: Editor` — allowed to create drafts, manage stops, publish itineraries, and view `DRAFT`s.
-- `X-User-Role: Viewer` — public/tourist role; receives `403 Forbidden` on write endpoints and `404 Not Found` on `DRAFT`s.
-- Missing header — receives `401 Unauthorized` on protected endpoints; can still read `PUBLISHED` itineraries.
-
-## Error Format (`ApiErrorResponse`)
-`400`, `403`, `404`, and `409` responses return:
-```json
-{
-  "status": 400,
-  "error": "ValidationError",
-  "message": "One or more validation errors occurred.",
-  "errors": { "Title": ["Title cannot exceed 200 characters."] }
-}
-```
-
----
+# API Entrypoints for InteractiveItinerary
 
 ## Endpoints Overview
 
