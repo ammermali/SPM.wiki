@@ -1,19 +1,41 @@
-# API Entrypoints for InteractiveItinerary
+# InteractiveItinerary — API Entrypoints
 
-## Endpoints Overview
+Base route: `/api/itineraries`
 
-| Method | Route | Auth | Description |
-|---|---|---|---|
-| `POST` | `/api/itineraries/create` | `Editor` | Create a new itinerary in `DRAFT` status |
-| `GET` | `/api/itineraries/{id}` | Public (`PUBLISHED`) / `Editor` (`DRAFT`) | Get an itinerary and its ordered stop IDs |
-| `PATCH` | `/api/itineraries/{id}/publish` | `Editor` | Publish a `DRAFT` itinerary (becomes immutable) |
-| `GET` | `/api/itineraries/{id}/stops` | Public (`PUBLISHED`) / `Editor` (`DRAFT`) | List stops of an itinerary in route `Position` order |
-| `GET` | `/api/itineraries/{id}/stops/{stopId}` | Public (`PUBLISHED`) / `Editor` (`DRAFT`) | Get a single stop belonging to an itinerary |
-| `POST` | `/api/itineraries/{id}/stops` | `Editor` | Add a geolocated stop to a `DRAFT` itinerary |
-| `PUT` | `/api/itineraries/{id}/stops/{stopId}` | `Editor` | Edit a stop on a `DRAFT` itinerary |
-| `DELETE` | `/api/itineraries/{id}/stops/{stopId}` | `Editor` | Unlink a stop from a `DRAFT` itinerary |
-| `PATCH` | `/api/itineraries/{id}/stops/reorder` | `Editor` | Reorder stops of a `DRAFT` itinerary |
-| `GET` | `/api/itineraries/published` | Public *(Planned — Story 3)* | Browse/filter `PUBLISHED` itineraries by `theme` / `geographicArea` |
+## Index
+- [Authentication (Placeholder)](#authentication-placeholder)
+- [Error Format (`ApiErrorResponse`)](#error-format-apierrorresponse)
+- **Itineraries**
+  - [`POST /api/itineraries/create`](#post-apiitinerariescreate)
+  - [`GET /api/itineraries/{id}`](#get-apiitinerariesid)
+  - [`PATCH /api/itineraries/{id}/publish`](#patch-apiitinerariesidpublish)
+  - [`GET /api/itineraries/published` *(Planned)*](#get-apiitinerariespublished-planned--story-3)
+- **Stops**
+  - [`GET /api/itineraries/{id}/stops`](#get-apiitinerariesidstops)
+  - [`GET /api/itineraries/{id}/stops/{stopId}`](#get-apiitinerariesidstopsstopid)
+  - [`POST /api/itineraries/{id}/stops`](#post-apiitinerariesidstops)
+  - [`PUT /api/itineraries/{id}/stops/{stopId}`](#put-apiitinerariesidstopsstopid)
+  - [`DELETE /api/itineraries/{id}/stops/{stopId}`](#delete-apiitinerariesidstopsstopid)
+  - [`PATCH /api/itineraries/{id}/stops/reorder`](#patch-apiitinerariesidstopsreorder)
+
+---
+
+## Authentication (Placeholder)
+Write endpoints and `DRAFT` visibility require the `X-User-Role` request header:
+- `X-User-Role: Editor` — allowed to create drafts, manage stops, publish itineraries, and view `DRAFT`s.
+- `X-User-Role: Viewer` — public/tourist role; receives `403 Forbidden` on write endpoints and `404 Not Found` on `DRAFT`s.
+- Missing header — receives `401 Unauthorized` on protected endpoints; can still read `PUBLISHED` itineraries.
+
+## Error Format (`ApiErrorResponse`)
+`400`, `403`, `404`, and `409` responses return:
+```json
+{
+  "status": 400,
+  "error": "ValidationError",
+  "message": "One or more validation errors occurred.",
+  "errors": { "Title": ["Title cannot exceed 200 characters."] }
+}
+```
 
 ---
 
@@ -22,6 +44,7 @@
 ### `POST /api/itineraries/create`
 Creates a new itinerary in `DRAFT` status with a system-assigned incremental `id`.
 
+- **Auth:** `Editor` (`X-User-Role: Editor`)
 - **Request (`CreateItineraryDTO`):**
   ```json
   {
@@ -39,8 +62,9 @@ Creates a new itinerary in `DRAFT` status with a system-assigned incremental `id
 ---
 
 ### `GET /api/itineraries/{id}`
-Retrieves an itinerary by `id` with its `stops` sorted by `Position`. `DRAFT` itineraries return `404 Not Found` unless `X-User-Role: Editor` is provided.
+Retrieves an itinerary by `id` with its ordered stop IDs sorted by `Position`.
 
+- **Auth:** Public for `PUBLISHED` itineraries; `Editor` required for `DRAFT` itineraries (non-`Editor` callers receive `404 Not Found`).
 - **Responses:**
   - `200 OK` (`ItineraryDTO`):
     ```json
@@ -64,20 +88,31 @@ Retrieves an itinerary by `id` with its `stops` sorted by `Position`. `DRAFT` it
 ### `PATCH /api/itineraries/{id}/publish`
 Validates preconditions (non-blank `title` and `theme`, at least `2` distinct stops) and transitions the itinerary from `DRAFT` to `PUBLISHED` (`publishedAt` set in UTC). Once `PUBLISHED`, all write endpoints return `409 Conflict`.
 
+- **Auth:** `Editor` (`X-User-Role: Editor`)
 - **Responses:** `200 OK` (`ItineraryDTO`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`
 
 ---
 
-### `GET /api/itineraries/{id}/stops`
-Returns the ordered list of `StopDTO`s for an itinerary (`DRAFT` hidden from non-`Editor` callers with `404`).
+### `GET /api/itineraries/published` *(Planned — Story 3)*
+Browse and filter `PUBLISHED` itineraries by optional `theme` and `geographicArea` query parameters.
 
+- **Auth:** Public (no header required)
+- **Responses:** `200 OK` (`ItineraryDTO[]`)
+
+---
+
+### `GET /api/itineraries/{id}/stops`
+Lists all stops of an itinerary in route `Position` order.
+
+- **Auth:** Public for `PUBLISHED` itineraries; `Editor` required for `DRAFT` itineraries (`404 Not Found` otherwise).
 - **Responses:** `200 OK` (`StopDTO[]`), `404 Not Found`
 
 ---
 
 ### `GET /api/itineraries/{id}/stops/{stopId}`
-Returns a single `StopDTO` belonging to the itinerary (`DRAFT` hidden from non-`Editor` callers with `404`).
+Retrieves a single `StopDTO` belonging to the itinerary.
 
+- **Auth:** Public for `PUBLISHED` itineraries; `Editor` required for `DRAFT` itineraries (`404 Not Found` otherwise).
 - **Responses:** `200 OK` (`StopDTO`), `404 Not Found`
 
 ---
@@ -85,6 +120,7 @@ Returns a single `StopDTO` belonging to the itinerary (`DRAFT` hidden from non-`
 ### `POST /api/itineraries/{id}/stops`
 Creates and links a geolocated stop to a `DRAFT` itinerary. Rejects coordinates outside `[-90, 90]` / `[-180, 180]` and duplicate coordinates within the same itinerary.
 
+- **Auth:** `Editor` (`X-User-Role: Editor`)
 - **Request (`StopRequestDTO`):**
   ```json
   {
@@ -102,6 +138,7 @@ Creates and links a geolocated stop to a `DRAFT` itinerary. Rejects coordinates 
 ### `PUT /api/itineraries/{id}/stops/{stopId}`
 Updates a stop on a `DRAFT` itinerary. If any `PUBLISHED` itinerary also links that stop, the original stop is preserved for `PUBLISHED` itineraries and an updated clone is linked to all `DRAFT` itineraries.
 
+- **Auth:** `Editor` (`X-User-Role: Editor`)
 - **Request:** `StopRequestDTO`
 - **Responses:** `200 OK` (`StopDTO`), `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`
 
@@ -110,6 +147,7 @@ Updates a stop on a `DRAFT` itinerary. If any `PUBLISHED` itinerary also links t
 ### `DELETE /api/itineraries/{id}/stops/{stopId}`
 Unlinks a stop from a `DRAFT` itinerary and compacts remaining stop `Position` values.
 
+- **Auth:** `Editor` (`X-User-Role: Editor`)
 - **Responses:** `204 No Content`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`
 
 ---
@@ -117,6 +155,7 @@ Unlinks a stop from a `DRAFT` itinerary and compacts remaining stop `Position` v
 ### `PATCH /api/itineraries/{id}/stops/reorder`
 Reorders all stops currently linked to a `DRAFT` itinerary.
 
+- **Auth:** `Editor` (`X-User-Role: Editor`)
 - **Request (`ReorderStopsDTO`):**
   ```json
   {
